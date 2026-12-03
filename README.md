@@ -21,8 +21,8 @@ The separate prompt experiments in `prompts/` describe this five-stage design:
 ---
 
 ## 👥 Team Information (6 Members)
-- **Team ID:** `T16` *(Milestone 1 Assigned Team ID)*
-- **Team Name:** `PolicyGuard`
+- **Team ID:** `PE-B25-34`
+- **Team Name:** `PromptForge`
 - **Project Title:** `Campus Helpdesk Assistant`
 - **Course & Batch:** SCSE4041 - Prompt Engineering | B.Tech CSE
 
