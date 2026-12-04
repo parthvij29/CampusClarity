@@ -7,12 +7,13 @@ Features:
 - 6-member team roster
 """
 
+import argparse
 import json
 import os
 from subprocess import check_output
 from xml.sax.saxutils import escape
 from io import BytesIO
-from pypdf import PdfReader, PdfWriter
+import pymupdf
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -22,8 +23,10 @@ from reportlab.platypus import (
 
 BASE_DIR = os.path.dirname(__file__)
 OUTPUT_PDF = os.path.join(BASE_DIR, "..", "M2_PE-B25-34_CampusClarity.pdf")
+FINAL_OUTPUT_PDF = os.path.join(BASE_DIR, "..", "PE-B25-34_B25-36.pdf")
 
-def build_milestone_2_pdf():
+def build_milestone_2_pdf(final_report: bool = False):
+    target_pdf = FINAL_OUTPUT_PDF if final_report else OUTPUT_PDF
     draft = BytesIO()
     doc = SimpleDocTemplate(
         draft,
@@ -141,9 +144,9 @@ def build_milestone_2_pdf():
     # =========================================================================
     story.append(Spacer(1, 10))
     story.append(Paragraph("Section 1: Cover Page", sec_heading_style))
-    story.append(Paragraph("SCSE4041 MINI PROJECT — MILESTONE 2", doc_sub_style))
+    story.append(Paragraph("SCSE4041 MINI PROJECT — FINAL PROJECT REPORT" if final_report else "SCSE4041 MINI PROJECT — MILESTONE 2", doc_sub_style))
     story.append(Paragraph("Campus Clarity", doc_title_style))
-    story.append(Paragraph("Prompt Experiments and Vercel Web Prototype", doc_sub_style))
+    story.append(Paragraph("Prompt Experiments and Live React Web Prototype (GitHub Pages &amp; Vercel)" if final_report else "Prompt Experiments and Vercel Web Prototype", doc_sub_style))
     story.append(HRFlowable(width="100%", thickness=2, color=colors.HexColor('#1E3A8A'), spaceAfter=12))
 
     cover_meta = [
@@ -154,7 +157,7 @@ def build_milestone_2_pdf():
         [Paragraph("<b>Project Title</b>", table_cell_bold), Paragraph("Campus Clarity", table_cell)],
         [Paragraph("<b>Batch / Group</b>", table_cell_bold), Paragraph("B25-36", table_cell)],
         [Paragraph("<b>Faculty Mentor</b>", table_cell_bold), Paragraph("Dr. Saurabh Srivastava", table_cell)],
-        [Paragraph("<b>Submission Date</b>", table_cell_bold), Paragraph("Sunday, 22 November 2026", table_cell)],
+        [Paragraph("<b>Submission Date</b>", table_cell_bold), Paragraph("Friday, 4 December 2026" if final_report else "Sunday, 22 November 2026", table_cell)],
     ]
     t_meta = Table(cover_meta, colWidths=[130, 410])
     t_meta.setStyle(TableStyle([
@@ -191,7 +194,7 @@ def build_milestone_2_pdf():
     story.append(Paragraph("The Three Deliverable Links:", sub_heading_style))
     links_data = [
         [Paragraph("<b>Deliverable</b>", table_hdr), Paragraph("<b>Link (Public / Anyone with Link can View)</b>", table_hdr)],
-        [Paragraph("<b>Prototype Link (Q11)</b>", table_cell_bold), Paragraph('<link href="https://campus-clarity-xo49.vercel.app/">https://campus-clarity-xo49.vercel.app/</link><br/><i>Live CampusClarity React prototype on Vercel</i>', table_cell)],
+        [Paragraph("<b>Prototype Link (Q11)</b>", table_cell_bold), Paragraph('<link href="https://parthvij29.github.io/CampusClarity/">https://parthvij29.github.io/CampusClarity/</link><br/><i>Live CampusClarity React prototype (Vercel mirror: <link href="https://campus-clarity-xo49.vercel.app/">https://campus-clarity-xo49.vercel.app/</link>)</i>' if final_report else '<link href="https://campus-clarity-xo49.vercel.app/">https://campus-clarity-xo49.vercel.app/</link><br/><i>Live CampusClarity React prototype on Vercel</i>', table_cell)],
         [Paragraph("<b>Repository Link (Q12)</b>", table_cell_bold), Paragraph("https://github.com/parthvij29/CampusClarity<br/><i>(Public GitHub repo with README, prompts, code, web, test-data, docs, changelog)</i>", table_cell)],
         [Paragraph("<b>Reel Link (Q13, Q14)</b>", table_cell_bold), Paragraph('''<link href="https://www.youtube.com/watch?v=qSnPX-QEydU">https://www.youtube.com/watch?v=qSnPX-QEydU</link><br/>Player duration: 145 seconds (2:25)''', table_cell)]
     ]
@@ -617,18 +620,22 @@ def build_milestone_2_pdf():
     ))
 
     doc.build(story)
-    main_pdf = PdfReader(draft)
+    draft.seek(0)
+    main_pdf = pymupdf.open(stream=draft.read(), filetype="pdf")
     section_seven = next(
-        index for index, page in enumerate(main_pdf.pages)
-        if page.extract_text().startswith("Section 7: Team Contribution Table")
+        index for index, page in enumerate(main_pdf)
+        if page.get_text().lstrip().startswith("Section 7: Team Contribution Table")
     )
-    writer = PdfWriter()
-    writer.append(main_pdf, pages=(0, section_seven))
-    writer.append(os.path.join(BASE_DIR, "..", "PromptForge_TchnicalReport.pdf"))
-    writer.append(main_pdf, pages=(section_seven, len(main_pdf.pages)))
-    with open(OUTPUT_PDF, "wb") as output:
-        writer.write(output)
-    print(f"Milestone 2 Master PDF regenerated: {OUTPUT_PDF}")
+    tech_pdf = pymupdf.open(os.path.join(BASE_DIR, "..", "PromptForge_TchnicalReport.pdf"))
+    out_pdf = pymupdf.open()
+    out_pdf.insert_pdf(main_pdf, from_page=0, to_page=section_seven - 1)
+    out_pdf.insert_pdf(tech_pdf)
+    out_pdf.insert_pdf(main_pdf, from_page=section_seven, to_page=len(main_pdf) - 1)
+    out_pdf.save(target_pdf)
+    print(f"PDF generated: {target_pdf}")
 
 if __name__ == "__main__":
-    build_milestone_2_pdf()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--final", action="store_true", help="Generate PE-B25-34_B25-36.pdf final report")
+    args = parser.parse_args()
+    build_milestone_2_pdf(final_report=args.final)
